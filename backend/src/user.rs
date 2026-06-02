@@ -1,10 +1,13 @@
 use std::sync::Arc;
 
+use serde::Serialize;
 use sqlx::{PgPool, types::Uuid};
 
 use crate::auth::Algorithm;
 
+#[derive(Serialize)]
 pub struct User {
+    #[serde(skip)]
     pub user_id: Uuid,
     pub username: String,
     pub password: String,
@@ -19,12 +22,12 @@ pub enum UserError {
 }
 
 pub trait UserModel {
-    fn create_user(&self, user: User) -> impl Future<Output = Result<(), UserError>>;
+    fn create_user(&self, user: &User) -> impl Future<Output = Result<(), UserError>>;
     fn get_user(&self, username: String, algorithm: Algorithm) -> impl Future<Output = Result<User, UserError>>;
 }
 
 impl UserModel for PgPool {
-    async fn create_user(&self, user: User) -> Result<(), UserError> {
+    async fn create_user(&self, user: &User) -> Result<(), UserError> {
         sqlx::query!(
             "INSERT INTO users (user_id, username, password, algorithm, salt) VALUES ($1, $2, $3, $4, $5)",
             user.user_id,
@@ -37,7 +40,6 @@ impl UserModel for PgPool {
         .await
         .map_err(|_| UserError::UserCreationError)?;
 
-        println!("User created");
         Ok(())
     }
 

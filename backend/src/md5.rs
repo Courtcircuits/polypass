@@ -1,7 +1,9 @@
+use std::time::SystemTime;
+
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthStrategy, SigninRequest},
+    auth::{AuthResult, AuthStrategy, SigninRequest},
     user::User,
 };
 
@@ -18,8 +20,15 @@ impl AuthStrategy for Md5Strategy {
             salt: "".to_string(),
         }
     }
-    fn authenticate(&self, user: User, credentials: SigninRequest) -> bool {
+    fn authenticate(&self, user: User, credentials: SigninRequest) -> AuthResult {
+        let now = SystemTime::now();
         let digest = md5::compute(credentials.password);
-        user.password == format!("{:x}", digest)
+        let authenticated = user.password == format!("{:x}", digest);
+        let elapsed: u128 = now.elapsed().unwrap().as_nanos();
+        AuthResult {
+            authenticated,
+            took: elapsed,
+            user
+        }
     }
 }

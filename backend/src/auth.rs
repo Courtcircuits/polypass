@@ -1,5 +1,5 @@
 use axum::{Json, extract::State};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::convert::TryFrom;
 
 use crate::{
@@ -13,7 +13,7 @@ use crate::{
     user::{User, UserError, UserModel},
 };
 
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Serialize)]
 pub enum Algorithm {
     PLAIN,
     SHA256,
@@ -35,7 +35,7 @@ impl Algorithm {
         }
     }
 
-    fn authenticate(&self, user: User, credentials: SigninRequest, pepper: String) -> bool {
+    fn authenticate(&self, user: User, credentials: SigninRequest, pepper: String) -> AuthResult {
         match self {
             Algorithm::PLAIN => (PlainStrategy {}).authenticate(user, credentials),
             Algorithm::SHA256 => (Sha256Strategy {}).authenticate(user, credentials),
@@ -87,14 +87,14 @@ pub struct SigninRequest {
 pub async fn post_signup(
     State(app): State<App>,
     Json(payload): Json<SigninRequest>,
-) -> Result<String, ApiError> {
+) -> Result<Json<User>, ApiError> {
     let user = payload
         .alg
         .clone()
         .register(payload, app.get_config().pepper.clone());
     app.get_user_service()
         .pool
-        .create_user(user)
+        .create_user(&user)
         .await
         .map_err(|e| match e {
             UserError::UserCreationError => {
@@ -105,18 +105,25 @@ pub async fn post_signup(
             }
             UserError::UserNotFoundError => ApiError::BadRequest("Failed to find user".to_string()),
         })?;
-    Ok("Signed up".to_string())
+    Ok(Json(user))
+}
+
+#[derive(Serialize)]
+pub struct AuthResult {
+    pub authenticated: bool,
+    pub took: u128,
+    pub user: User
 }
 
 pub trait AuthStrategy {
     fn register(&self, credentials: SigninRequest) -> User;
-    fn authenticate(&self, user: User, credentials: SigninRequest) -> bool;
+    fn authenticate(&self, user: User, credentials: SigninRequest) -> AuthResult;
 }
 
 pub async fn post_signin(
     State(app): State<App>,
     Json(payload): Json<SigninRequest>,
-) -> Result<String, ApiError> {
+) -> Result<Json<AuthResult>, ApiError> {
     let username = payload.username.clone();
     let password = payload.password.clone();
     let algorithm = payload.alg.clone();
@@ -142,9 +149,10 @@ pub async fn post_signin(
         password,
         username: payload.username,
     };
+    let auth_result = algorithm.authenticate(user, credentials, app.get_config().pepper.clone());
 
-    if algorithm.authenticate(user, credentials, app.get_config().pepper.clone()) {
-        Ok("Authenticated".to_string())
+    if auth_result.authenticated {
+        Ok(Json(auth_result))
     } else {
         Err(ApiError::Unauthorized("Bad credentials".to_string()))
     }

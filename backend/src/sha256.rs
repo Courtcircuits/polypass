@@ -1,10 +1,12 @@
+use std::time::SystemTime;
+
 use base64::prelude::*;
 use rand::RngExt;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthStrategy, SigninRequest},
+    auth::{AuthResult, AuthStrategy, SigninRequest},
     user::User,
 };
 
@@ -33,8 +35,15 @@ impl AuthStrategy for Sha256Strategy {
             salt,
         }
     }
-    fn authenticate(&self, user: User, credentials: SigninRequest) -> bool {
+    fn authenticate(&self, user: User, credentials: SigninRequest) -> AuthResult {
+        let now = SystemTime::now();
         let digest = &Sha256::digest(format!("{}.{}", credentials.password, user.salt))[..];
-        user.password == BASE64_STANDARD.encode(digest)
+        let authenticated = user.password == BASE64_STANDARD.encode(digest);
+        let elapsed: u128 = now.elapsed().unwrap().as_nanos();
+        AuthResult {
+            authenticated,
+            took: elapsed,
+            user
+        }
     }
 }

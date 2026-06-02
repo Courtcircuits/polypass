@@ -1,3 +1,5 @@
+use std::time::SystemTime;
+
 use ::argon2::Argon2;
 use argon2::{PasswordHash, PasswordHasher, PasswordVerifier, password_hash::SaltString};
 use base64::prelude::*;
@@ -6,7 +8,7 @@ use sha2::Sha256;
 use uuid::Uuid;
 
 use crate::{
-    auth::{AuthStrategy, SigninRequest},
+    auth::{AuthResult, AuthStrategy, SigninRequest},
     salt::gen_salt,
     user::User,
 };
@@ -46,15 +48,23 @@ impl AuthStrategy for Argon2Strategy {
         }
     }
 
-    fn authenticate(&self, user: User, credentials: SigninRequest) -> bool {
+    fn authenticate(&self, user: User, credentials: SigninRequest) -> AuthResult {
+        let now = SystemTime::now();
         let mut mac = HmacSha256::new_from_slice(self.pepper.as_bytes()).unwrap();
         mac.update(credentials.password.as_bytes());
         let result = mac.finalize();
 
         let parsed_hash = PasswordHash::new(&user.password).unwrap();
 
-        Argon2::default()
+        let authenticated = Argon2::default()
             .verify_password(result.as_bytes(), &parsed_hash)
-            .is_ok()
+            .is_ok();
+
+        let elapsed: u128 = now.elapsed().unwrap().as_nanos();
+        AuthResult {
+            authenticated,
+            took: elapsed,
+            user
+        }
     }
 }
