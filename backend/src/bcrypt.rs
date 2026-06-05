@@ -2,7 +2,7 @@ use std::time::SystemTime;
 
 use ::bcrypt::{DEFAULT_COST, hash, verify};
 use base64::prelude::*;
-use hmac::{Hmac, KeyInit, Mac};
+use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use uuid::Uuid;
 
@@ -23,7 +23,7 @@ impl AuthStrategy for BcryptStrategy {
         let mut mac = HmacSha256::new_from_slice(self.pepper.as_bytes()).unwrap();
         mac.update(credentials.password.as_bytes());
         let result = mac.finalize();
-        let mac_bytes = BASE64_STANDARD.encode(result.as_bytes());
+        let mac_bytes = BASE64_STANDARD.encode(&result.into_bytes());
 
         let digest = hash(mac_bytes, DEFAULT_COST).unwrap();
 
@@ -42,7 +42,7 @@ impl AuthStrategy for BcryptStrategy {
         let mut mac = HmacSha256::new_from_slice(self.pepper.as_bytes()).unwrap();
         mac.update(credentials.password.as_bytes());
         let result = mac.finalize();
-        let mac_bytes = BASE64_STANDARD.encode(result.as_bytes());
+        let mac_bytes = BASE64_STANDARD.encode(&result.into_bytes());
 
         let authenticated = verify(mac_bytes, &user.password).unwrap();
         let elapsed: u128 = now.elapsed().unwrap().as_nanos();

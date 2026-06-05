@@ -3,7 +3,7 @@ use std::time::SystemTime;
 use ::argon2::Argon2;
 use argon2::{PasswordHash, PasswordHasher, PasswordVerifier, password_hash::SaltString};
 use base64::prelude::*;
-use hmac::{Hmac, KeyInit, Mac};
+use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use uuid::Uuid;
 
@@ -34,7 +34,7 @@ impl AuthStrategy for Argon2Strategy {
         let result = mac.finalize();
 
         let digest = argon2
-            .hash_password(result.as_bytes(), &salt)
+            .hash_password(&result.into_bytes(), &salt)
             .unwrap()
             .to_string();
 
@@ -57,7 +57,7 @@ impl AuthStrategy for Argon2Strategy {
         let parsed_hash = PasswordHash::new(&user.password).unwrap();
 
         let authenticated = Argon2::default()
-            .verify_password(result.as_bytes(), &parsed_hash)
+            .verify_password(&result.into_bytes(), &parsed_hash)
             .is_ok();
 
         let elapsed: u128 = now.elapsed().unwrap().as_nanos();

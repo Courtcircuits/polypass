@@ -1,7 +1,6 @@
-use std::time::SystemTime;
+use std::{time::SystemTime};
 
-use base64::prelude::*;
-use rand::RngExt;
+use rand::Rng;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
@@ -14,10 +13,10 @@ pub struct Sha256Strategy {}
 
 fn gen_salt(length: usize) -> String {
     const CHARSET: &[u8] = b" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
-    let mut rng = rand::rng();
+    let mut rng = rand::thread_rng();
     (0..length)
         .map(|_| {
-            let idx = rng.random_range(0..CHARSET.len());
+            let idx = rng.gen_range(0..CHARSET.len());
             CHARSET[idx] as char
         })
         .collect()
@@ -31,14 +30,14 @@ impl AuthStrategy for Sha256Strategy {
             user_id: Uuid::new_v4(),
             algorithm: credentials.alg,
             username: credentials.username,
-            password: BASE64_STANDARD.encode(digest),
+            password: hex::encode(digest),
             salt,
         }
     }
     fn authenticate(&self, user: User, credentials: SigninRequest) -> AuthResult {
         let now = SystemTime::now();
         let digest = &Sha256::digest(format!("{}.{}", credentials.password, user.salt))[..];
-        let authenticated = user.password == BASE64_STANDARD.encode(digest);
+        let authenticated = user.password == hex::encode(digest);
         let elapsed: u128 = now.elapsed().unwrap().as_nanos();
         AuthResult {
             authenticated,

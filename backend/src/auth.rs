@@ -1,6 +1,10 @@
-use axum::{Json, extract::State};
+use axum::{
+    Json,
+    extract::{Query, State},
+};
 use serde::{Deserialize, Serialize};
 use std::convert::TryFrom;
+use uuid::Uuid;
 
 use crate::{
     app::App,
@@ -8,6 +12,7 @@ use crate::{
     bcrypt::BcryptStrategy,
     error::ApiError,
     md5::Md5Strategy,
+    opaque::{LoginState, OpaqueSignupRequest, OpaqueSignupResponse, OpaqueStrategy},
     plain::PlainStrategy,
     sha256::Sha256Strategy,
     user::{User, UserError, UserModel},
@@ -51,7 +56,6 @@ impl TryFrom<String> for Algorithm {
     type Error = String;
 
     fn try_from(s: String) -> Result<Self, Self::Error> {
-        println!("{}", s);
         match s.to_lowercase().as_str() {
             "plain" => Ok(Algorithm::PLAIN),
             "sha256" => Ok(Algorithm::SHA256),
@@ -84,6 +88,12 @@ pub struct SigninRequest {
     pub username: String,
 }
 
+#[derive(Deserialize)]
+pub struct OpaqueSigninRequest {
+    pub state: String,
+    pub finish_login_request: String,
+}
+
 pub async fn post_signup(
     State(app): State<App>,
     Json(payload): Json<SigninRequest>,
@@ -112,7 +122,14 @@ pub async fn post_signup(
 pub struct AuthResult {
     pub authenticated: bool,
     pub took: u128,
-    pub user: User
+    pub user: User,
+}
+
+#[derive(Deserialize)]
+pub struct LeakParams {
+    pub algorithm: Option<Algorithm>,
+    pub page: i64,
+    pub per_page: i64,
 }
 
 pub trait AuthStrategy {
@@ -156,4 +173,110 @@ pub async fn post_signin(
     } else {
         Err(ApiError::Unauthorized("Bad credentials".to_string()))
     }
+}
+
+pub async fn get_users(
+    State(app): State<App>,
+    alg: Query<LeakParams>,
+) -> Result<Json<Vec<User>>, ApiError> {
+    let params: LeakParams = alg.0;
+
+    let users = app
+        .get_user_service()
+        .pool
+        .get_users(params.algorithm, Some(params.per_page), Some(params.page))
+        .await
+        .map_err(|e| match e {
+            UserError::UserCreationError => {
+                ApiError::InternalServerError("Failed to create user".to_string())
+            }
+            UserError::UserFetchError => {
+                ApiError::InternalServerError("Failed to fetch user".to_string())
+            }
+            UserError::UserNotFoundError => {
+                ApiError::Unauthorized("Credentials not found".to_string())
+            }
+        })?;
+
+    Ok(Json(users))
+}
+
+pub async fn post_start_opaque_registration(
+    State(_): State<App>,
+    Json(payload): Json<OpaqueSignupRequest>,
+) -> Result<Json<OpaqueSignupResponse>, ApiError> {
+    let strategy = OpaqueStrategy::new();
+    let registration_record =
+        strategy.start_registration(payload.blinded_credentials, payload.username.clone());
+    Ok(Json(registration_record))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct OpaqueFinishSignupRequest {
+    pub username: String,
+    pub registration_record: String,
+}
+
+pub async fn post_finish_opaque_registration(
+    State(app): State<App>,
+    Json(payload): Json<OpaqueFinishSignupRequest>,
+) -> Result<Json<User>, ApiError> {
+    let strategy = OpaqueStrategy::new();
+    let user = strategy.register(payload);
+    app.get_user_service()
+        .pool
+        .create_user(&user)
+        .await
+        .map_err(|e| match e {
+            UserError::UserCreationError => {
+                ApiError::InternalServerError("Failed to create user".to_string())
+            }
+            UserError::UserFetchError => {
+                ApiError::InternalServerError("Failed to fetch user".to_string())
+            }
+            UserError::UserNotFoundError => ApiError::BadRequest("Failed to find user".to_string()),
+        })?;
+
+    Ok(Json(user))
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct OpaqueStartSigninRequest {
+    pub username: String,
+    pub start_login_request: String,
+}
+
+pub async fn post_start_opaque_login(
+    State(app): State<App>,
+    Json(payload): Json<OpaqueStartSigninRequest>,
+) -> Result<Json<LoginState>, ApiError> {
+    let strategy = OpaqueStrategy::new();
+    let username = payload.username.clone();
+    let user = app
+        .get_user_service()
+        .pool
+        .get_user(username.clone(), Algorithm::OPAQUE)
+        .await
+        .map_err(|e| match e {
+            UserError::UserCreationError => {
+                ApiError::InternalServerError("Failed to create user".to_string())
+            }
+            UserError::UserFetchError => {
+                ApiError::InternalServerError("Failed to fetch user".to_string())
+            }
+            UserError::UserNotFoundError => {
+                ApiError::Unauthorized("Credentials not found".to_string())
+            }
+        })?;
+    let res = strategy.start_login(payload.start_login_request, user, username);
+
+    Ok(Json(res))
+}
+
+pub async fn post_finish_opaque_login(
+    State(_app): State<App>,
+    Json(payload): Json<OpaqueSigninRequest>
+) -> Result<(), ApiError> {
+    let strategy = OpaqueStrategy::new();
+    strategy.authenticate(payload)
 }

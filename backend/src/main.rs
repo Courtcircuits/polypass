@@ -18,6 +18,7 @@ pub mod sha256;
 pub mod bcrypt;
 pub mod argon2;
 pub mod salt;
+pub mod opaque;
 
 #[tokio::main]
 async fn main() {

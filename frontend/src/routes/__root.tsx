@@ -29,7 +29,7 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				content: "width=device-width, initial-scale=1",
 			},
 			{
-				title: "TanStack Start Starter",
+				title: "Polypass | Polycloud 2026",
 			},
 		],
 		links: [
@@ -53,19 +53,12 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 					<Navbar />
 					{children}
 				</AuthProvider>
+				<Scripts />
 				<TanStackDevtools
 					config={{
 						position: "bottom-right",
 					}}
-					plugins={[
-						{
-							name: "Tanstack Router",
-							render: <TanStackRouterDevtoolsPanel />,
-						},
-						TanStackQueryDevtools,
-					]}
 				/>
-				<Scripts />
 			</body>
 		</html>
 	);

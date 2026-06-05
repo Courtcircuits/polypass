@@ -20,6 +20,7 @@ function SignUp() {
 			setSuccess("Account created successfully!");
 			login(data);
 		}
+		redirect({ to: "/" });
 	}
 
 	const { mutate: signUp } = useSignUp(onSignUpSuccess);
@@ -40,9 +41,6 @@ function SignUp() {
 
 
 			// Redirect to home page after successful signup
-			setTimeout(() => {
-				throw redirect({ to: "/" });
-			}, 2000);
 		} catch (err) {
 			setError("An error occurred during sign up");
 			console.error(err);
@@ -52,10 +50,10 @@ function SignUp() {
 	};
 
 	return (
-		<div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+		<div className="min-h-screen flex items-center justify-center bg-background py-12 px-4 sm:px-6 lg:px-8">
 			<div className="max-w-md w-full space-y-8">
 				<div>
-					<h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+					<h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 font-mono">
 						Create a new account
 					</h2>
 				</div>

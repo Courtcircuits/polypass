@@ -1,20 +1,29 @@
 import { useAuth } from "../lib/auth";
+import { Link } from "@tanstack/react-router";
 
 export default function Navbar() {
 	const { isAuthenticated, user, logout } = useAuth();
 
 	return (
-		<nav className="bg-white shadow-sm">
+		<nav className="bg-background shadow-sm">
 			<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 				<div className="flex justify-between h-16">
 					<div className="flex">
 						<div className="flex-shrink-0 flex items-center">
-							<a href="/" className="text-xl font-bold text-indigo-600">
-								PolyPass
-							</a>
+							<Link to="/" className="text-xl font-bold bg-accent text-background font-mono">
+								POLYPASS
+							</Link>
 						</div>
 					</div>
-					<div className="flex items-center">
+					<div className="flex items-center space-x-6">
+						<div className="flex items-center">
+							<Link
+								to="/leaks"
+								className="text-sm font-medium text-gray-700 hover:text-gray-900"
+							>
+								/leaks
+							</Link>
+						</div>
 						{isAuthenticated ? (
 							<div className="flex items-center space-x-4">
 								<span className="text-sm text-gray-700">
@@ -23,25 +32,23 @@ export default function Navbar() {
 								<button
 									type="button"
 									onClick={logout}
-									className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+									className="inline-flex items-center border text-sm font-medium text-red-400 border-red-400 bg-transparent hover:border-red hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
 								>
 									Logout
 								</button>
 							</div>
 						) : (
-							<div className="flex space-x-2">
-								<a
-									href="/signin"
-									className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md text-indigo-600 bg-indigo-100 hover:bg-indigo-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+							<div className="flex gap-3">
+								<Link
+									to="/signin"
 								>
-									Sign In
-								</a>
-								<a
-									href="/signup"
-									className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500"
+									/sign-in
+								</Link>
+								<Link
+									to="/signup"
 								>
-									Sign Up
-								</a>
+									/sign-up
+								</Link>
 							</div>
 						)}
 					</div>
